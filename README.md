@@ -1,37 +1,23 @@
-# PressureMatch
+# 🌊 PressureMatch — A Match-3 Puzzle Adventure
 
-My take on a Candy Crush clone :)
+60 levels, six underwater worlds, daily challenges, special gems, explosive combos, and endless Survival mode.
 
-PressureMatch is a browser match-3 survival game. Swap adjacent pieces, make matches, chase cascades, and keep the pressure meter from hitting 100%.
+# Play
+Drag a gem one space or select two neighbors. Match three or more. Make four for
+a jet, five for a prism, or a T or L for a bomb. Swap two specials to combine them.
+Match next to shells and on top of ice. Keep pressure under 100%.
 
-## Live
+Map opens the 60-level campaign, Daily Dive and Survival. Each has a separate
+saved run. Daily Dive uses the local calendar date. Boosters refill per attempt.
+Open ? for the full rules. Pause has Settings, Restart and your current stats.
 
-After GitHub Pages finishes building, the game will be available at:
+# Keyboard
+Use arrows to move, Space or Enter to select, H for a hint, Escape to cancel or pause.
+Settings includes reduced motion, numbered gems and night mode.
 
-https://frankstop.github.io/PressureMatch/
+# Progress
+Use the same browser and folder to continue. Browser settings or private windows
+can prevent local storage. Before moving the folder or clearing browser data,
+use Pause > Settings > Export save. Use Import save in the other browser or copy.
 
-## Features
-
-- 8x8 match-3 board
-- Valid adjacent swaps only
-- Automatic match clearing, gravity, refill, and cascades
-- Score, high score, moves, timer, and run stats
-- Pressure meter lose condition
-- Bright and night modes
-- Mobile-friendly layout
-- Local high score storage
-- Google Analytics tag included
-
-## Run Locally
-
-Open `index.html` directly in a browser, or run a static server:
-
-```bash
-python3 -m http.server 8000
-```
-
-Then visit:
-
-```text
-http://localhost:8000/
-```
+# Enjoy! 🎮

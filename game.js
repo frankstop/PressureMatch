@@ -248,7 +248,7 @@ const totalStars=()=>Object.values(data.records).reduce((n,r)=>n+r.stars,0)
 const unlocked=()=>Math.min(60,Object.keys(data.records).length+1)
 function show(id,title,html){
   if(busy)return
-  audio.focus(true)
+  audio.focus(id!=='soundPanel')
   if(id!=='result'){
     audio.stop()
     audio.cue(id==='pauseDialog'?'pause':modal.open?'tick':'open')
@@ -263,7 +263,7 @@ function show(id,title,html){
 }
 function close(){
   if(s.status!=='playing')return result()
-  audio.stop();audio.focus(false);audio.cue(screen==='pauseDialog'?'resume':'close')
+  audio.stop();audio.focus(false);audio.cue(screen==='pauseDialog'||screen==='soundPanel'?'resume':'close')
   modal.close();screen='';cells[cursor].focus({preventScroll:true})
 }
 function stats(){
@@ -299,7 +299,7 @@ function map(p=page){
 }
 function pause(){
   show('pauseDialog','Paused','<p>'+(s.mode==='trip'?R.regions[Math.floor((s.level-1)/10)]+' · Level '+s.level:s.mode==='daily'?'Daily dive · '+s.day:'Survival · Best '+fmt(data.best))+'</p>'+
-    stats()+'<div class="actions">'+btn('close','Resume','primary')+btn('restart','Restart')+btn('map','Map & modes')+btn('options','Settings')+btn('help','How to play')+'</div>')
+    stats()+'<div class="actions">'+btn('close','Resume','primary')+btn('restart','Restart')+btn('map','Map & modes')+btn('options','Settings')+btn('help','How to play')+btn('sound','Sound')+'</div>')
 }
 function applyPrefs(){
   document.body.classList.toggle('night',data.prefs.night)
@@ -307,17 +307,7 @@ function applyPrefs(){
   document.body.classList.toggle('numbers',data.prefs.labels)
 }
 function options(){
-  show('options','Settings',
-    '<label for="volume">Volume <output id="loudness"></output></label><input id="volume" type="range" min="0" max="100">'+
-    '<div class="audioSwitches">'+btn('mute','Sound')+btn('reef','Reef ambience')+'</div>'+
-    '<div class="settings">'+[['night','Night mode'],['motion','Animations'],['labels','Number gems']].map(([k,n])=>'<button data-action="set-'+k+'" aria-pressed="'+data.prefs[k]+'">'+n+'<b>'+(data.prefs[k]?'On':'Off')+'</b></button>').join('')+'</div><p>'+(stored?'Progress saves in this browser.':'Storage unavailable. Export before leaving.')+'</p><div class="actions">'+btn('backup','Export save')+btn('restore','Import save')+btn('pause','Back','primary')+'</div>')
-  updateSound()
-  $('#volume').oninput=e=>{
-    const volume=Number(e.target.value)
-    audio.set(volume?{volume,muted:false}:{muted:true})
-    updateSound()
-  }
-  $('#volume').onchange=()=>audio.cue('pick')
+  show('options','Settings','<div class="settings">'+[['night','Night mode'],['motion','Animations'],['labels','Number gems']].map(([k,n])=>'<button data-action="set-'+k+'" aria-pressed="'+data.prefs[k]+'">'+n+'<b>'+(data.prefs[k]?'On':'Off')+'</b></button>').join('')+'</div><p>'+(stored?'Progress saves in this browser.':'Storage unavailable. Export before leaving.')+'</p><div class="actions">'+btn('backup','Export save')+btn('restore','Import save')+btn('pause','Back','primary')+'</div>')
 }
 function help(){
   const rule=(pic,txt)=>'<li>'+pic+'<div>'+txt+'</div></li>'
@@ -332,7 +322,7 @@ function help(){
    rule(art('shell'),'Shells stay put. Match beside one or hit it with a blast.')+
    '</ul><h3>Boosters</h3><ul>'+toolNames.map((n,i)=>rule(art(toolArt[i]),'<b>'+n+'</b> · '+toolTips[i]+'.')).join('')+
    '</ul><p>Boosters refill every attempt and cost no moves. Hints are unlimited.</p><h3>Modes & stars</h3><p>Finish a level for one star. Earn more by scoring points.'+(s.thresholds?' This board awards two at '+fmt(s.thresholds[1])+' and three at '+fmt(s.thresholds[2])+'.':'')+' A gold star goal counts points. Clear 24 gems in one turn for 1,000 extra.</p>'+
-   '<p>Use Map for the campaign, a daily board or Survival. In Survival the pressure cost rises with your score. Play until the gauge fills.</p><h3>Keyboard</h3><p>Arrow keys move the cursor. Space or Enter selects. H gives a hint. M toggles sound. Choose Settings from the pause menu for volume and reef ambience. Escape cancels a selection or pauses.</p></div>'+btn('close','Got it','primary'))
+   '<p>Use Map for the campaign, a daily board or Survival. In Survival the pressure cost rises with your score. Play until the gauge fills.</p><h3>Keyboard</h3><p>Arrow keys move the cursor. Space or Enter selects. H gives a hint. M toggles sound. Pause and choose Sound for volume, reef ambience and previews. Escape cancels a selection or pauses.</p></div>'+btn('close','Got it','primary'))
 }
 function requestLevel(n){
   if(n>unlocked())return
@@ -351,8 +341,10 @@ function resume(mode){
 function dispatch(action){
   let [what,id]=action.split('-')
   switch(what){
+    case 'sound':return soundPanel()
     case 'mute':return toggleMute()
     case 'reef':audio.set({reef:!audio.prefs.reef});updateSound();return
+    case 'hear':audio.preview(id);return
     case 'close':return close()
     case 'level':return requestLevel(+id)
     case 'start':return fresh('trip',+id)
@@ -421,11 +413,27 @@ function updateSound(){
   $('[data-action="mute"]').setAttribute('aria-pressed',!muted)
   $('[data-action="reef"]').textContent='Reef ambience '+(reef?'on':'off')
   $('[data-action="reef"]').setAttribute('aria-pressed',reef)
+  for(const b of modal.querySelectorAll('[data-action^="hear-"]'))b.disabled=muted
 }
 function toggleMute(){
   audio.set({muted:!audio.prefs.muted})
   updateSound()
   if(!audio.prefs.muted)audio.cue('pick')
+}
+function soundPanel(){
+  const samples={pick:'Select',swap:'Swap',reject:'No match',match:'Match',chain:'Cascade',fall:'Refill',ice:'Ice',shell:'Shell',create:'Special',jet:'Jet',bomb:'Bomb',prism:'Prism',hammer:'Hammer',shuffle:'Shuffle',vent:'Vent',hint:'Hint',danger:'Pressure',goal:'Goal',bonus:'Bonus',start:'Start',win:'Win',loss:'Loss'}
+  show('soundPanel','Sound',
+    '<label for="volume">Volume <output id="loudness"></output></label><input id="volume" type="range" min="0" max="100">'+
+    '<div class="audioSwitches">'+btn('mute','Sound')+btn('reef','Reef ambience')+'</div>'+
+    '<h3>Preview sounds</h3><div class="samples">'+Object.entries(samples).map(([id,name])=>btn('hear-'+id,name)).join('')+
+    '</div>'+btn('close','Resume','primary')+btn('pause','Back'))
+  updateSound()
+  $('#volume').oninput=e=>{
+    const volume=Number(e.target.value)
+    audio.set(volume?{volume,muted:false}:{muted:true})
+    updateSound()
+  }
+  $('#volume').onchange=()=>audio.cue('pick')
 }
 $('#mute').onclick=toggleMute
 updateSound()

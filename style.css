@@ -175,8 +175,14 @@ dialog .primary,.node.here,.node.nextNode{background:linear-gradient(#dcff76,#7c
 }
 
 #mute svg{width:1em}
-.options label{display:flex;justify-content:space-between;margin:0 .64em}
-#volume{display:block;width:94%;height:1.7em;accent-color:#ffe171;margin:.5em auto;cursor:pointer}
-.audioSwitches{display:grid;grid-template-columns:.9fr 1.55fr;gap:.65em;margin:.5em .5em .85em}
-.audioSwitches button{margin:0;padding:.65em .2em;font-size:.91em;border-radius:1em}
-.audioSwitches [aria-pressed=false]{background:#0c417e;color:#daf7ff;border-color:#6ec8ef}
+.soundPanel{width:min(31em,95vw);padding:1.5em}
+.soundPanel label{display:flex;justify-content:space-between;margin:0 .28em}
+#volume{display:block;width:96%;height:1.7em;accent-color:#ffe171;margin:.5em auto;cursor:pointer}
+.soundPanel h3{font-size:1em;color:#aaf4ff;margin:.95em 0 .7em}
+.audioSwitches,.samples{display:grid;gap:.62em}
+.audioSwitches{grid-template-columns: .9fr 1.55fr}
+.samples{grid-template-columns:repeat(4,1fr);margin-bottom:1em}
+.audioSwitches button,.samples button{margin:0;padding:.45em .1em;font-size:.9em;border-radius:1.12em;min-height:2.46em}
+.soundPanel [aria-pressed=false]{background:#0c417e;color:#daf7ff;border-color:#6ec8ef}
+.samples button:disabled{opacity:.52}
+@media(max-width:480px){.soundPanel{padding:1.32em 1.1em}.samples{gap:.68em .42em}.samples button{font-size:.79em;min-height:3em}}

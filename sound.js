@@ -223,11 +223,17 @@ const ReefAudio = (() => {
     if(hit.some(i=>board[i]===-1))cue('shell',{at:at+.028,pan,level:.83})
     if(hit.some(i=>ice[i]))cue('ice',{at:at+.014,pan,level:.77})
   }
+  function preview(name){
+    stop()
+    if(name==='chain'){
+      ;[0,2,4,7,9].forEach((note,i)=>cue('match',{note,at:i*.21,pan:(i-2)*.12}))
+    }else cue(name)
+  }
   if(typeof document!=='undefined'){
     for(const ev of ['pointerdown','pointerup','keydown','click'])document.addEventListener(ev,unlock,{capture:true,passive:true})
     document.addEventListener('visibilitychange',sync)
     window.addEventListener('pagehide',stop)
   }
-  return {prefs,set,cue,clear,focus,stop}
+  return {prefs,set,cue,clear,preview,focus,stop,render}
 })()
 if(typeof module!=='undefined')module.exports=ReefAudio

@@ -136,7 +136,7 @@ dialog .primary,.node.here,.node.nextNode{background:linear-gradient(#dcff76,#7c
  body{--u:min(1.97vw,1.22dvh,15px)}
  main{grid-template-columns:48em;gap:1.18em;padding-bottom:.7em}
  header{height:7.6em;margin-bottom:.6em}
- h1{width:28em;transform:translateX(-1.8em)}
+ h1{width:23em;transform:translateX(-4.82em)}
  #map{left:calc(50% - 12.6em);font-size:1.9em;width:3em;height:3em;padding:0;overflow:hidden;gap:0;display:block;color:transparent;text-shadow:none}
  #map svg{position:absolute;inset:24%;width:52%;height:52%;color:white}
  nav{right:calc(50% - 24em);gap:.65em}
@@ -173,3 +173,10 @@ dialog .primary,.node.here,.node.nextNode{background:linear-gradient(#dcff76,#7c
  header button,#map{font-size:2.3em}
  aside button{font-size:1.49em}
 }
+
+#mute svg{width:1em}
+.options label{display:flex;justify-content:space-between;margin:0 .64em}
+#volume{display:block;width:94%;height:1.7em;accent-color:#ffe171;margin:.5em auto;cursor:pointer}
+.audioSwitches{display:grid;grid-template-columns:.9fr 1.55fr;gap:.65em;margin:.5em .5em .85em}
+.audioSwitches button{margin:0;padding:.65em .2em;font-size:.91em;border-radius:1em}
+.audioSwitches [aria-pressed=false]{background:#0c417e;color:#daf7ff;border-color:#6ec8ef}

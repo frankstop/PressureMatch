@@ -1,6 +1,7 @@
 'use strict'
 const $=s=>document.querySelector(s)
 const R=Reef, board=$('#board'), modal=$('dialog')
+const audio=ReefAudio
 const key='pressureMatch.reef.v1'
 const today=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const fmt=n=>n.toLocaleString('en-US')
@@ -101,8 +102,9 @@ function clearSelection(){selected=null;tool=-1;draw()}
 function choose(i){
   if(busy||modal.open||s.status!=='playing')return
   if(tool===0)return turn(i,null,0)
-  if(s.board[i]===-1){message('Match beside a shell to break it');return}
+  if(s.board[i]===-1){audio.cue('reject');message('Match beside a shell to break it');return}
   if(selected!=null&&R.near(selected,i))return turn(selected,i)
+  audio.cue(selected===i?'drop':'pick',{pan:(i%8-3.5)*.1,note:[0,2,4,7,9][Math.max(0,R.color(s.board[i]))]-4})
   cursor=i;selected=i===selected?null:i;draw()
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -121,10 +123,11 @@ function scatter(el){
 async function turn(a,b,t=-1){
   if(busy||modal.open||s.status!=='playing')return
   busy=true
+  const oldPressure=s.pressure, goalsBefore=s.goals.filter(g=>g.left>0).length
   const frames=R.play(s,a,b,t), motion=data.prefs.motion
   tool=-1;selected=null;message('')
   if(!frames){
-    draw()
+    audio.cue('reject');draw()
     if(t===2)message('Pressure is already zero')
     else if(t<0&&motion){
       for(const [i,j] of [[a,b],[b,a]])cells[i].animate([{transform:'none'},{transform:'translate('+((j%8-i%8)*85)+'%,'+(((j>>3)-(i>>3))*85)+'%)'},{transform:'none'}],240)
@@ -132,9 +135,28 @@ async function turn(a,b,t=-1){
     }
     busy=false;return
   }
+  if(!motion)audio.stop()
+  let delay=0, chainStep=0
+  if(t===0)audio.cue('hammer',{pan:(a%8-3.5)*.1})
   for(const frame of frames){
     const {kind}=frame
     draw(frame)
+    // Animated turns follow the board. Instant turns get a compact audio timeline.
+    const at=motion?0:delay
+    if(kind==='swap'){
+      audio.cue('swap',{pan:(b%8-3.5)*.1})
+      if(!motion)delay=.085
+    }else if(kind==='clear'&&at<1.18){
+      chainStep=frame.cascade-1
+      audio.clear(frame,at,t===0&&frame.cascade===1)
+    }else if(kind==='fall'&&at<1.18){
+      const power=Math.max(0,...frame.made.map(R.power))
+      if(power)audio.cue('create',{at:at+(motion?0:.06),note:[0,0,2,5,7][power],level:.84})
+      else if(frame.drops.length)audio.cue('fall',{at:at+(motion ? .065 : .08),note:Math.min(5,chainStep),level:motion?1:.64})
+      if(!motion)delay+=.19
+    }else if(kind==='bonus')audio.cue('bonus',{at})
+    else if(kind==='vent')audio.cue('vent')
+    else if(kind==='mix')audio.cue('shuffle',{at})
     if(kind==='swap'&&motion){
       animateMove(a,b);animateMove(b,a);await wait(165)
     } else if(kind==='clear'){
@@ -172,6 +194,9 @@ async function turn(a,b,t=-1){
       if(motion)board.animate([{opacity:.4,transform:'scale(.96)'},{opacity:1,transform:'none'}],280)
     }
   }
+  if(s.status!=='playing')audio.cue(s.status==='won'?'win':'loss',{at:delay+.09})
+  else if(oldPressure<78&&s.pressure>=78)audio.cue('danger',{at:delay+.035})
+  else if(s.goals.filter(g=>g.left>0).length<goalsBefore)audio.cue('goal',{at:delay+.05})
   busy=false;finish()
 }
 function finish(){
@@ -186,7 +211,7 @@ function finish(){
 }
 function fresh(mode=s.mode,n=s.level){
   s=mode==='daily'?R.create(mode,1,Number(today().replaceAll('-','')),today()):R.create(mode,n)
-  modal.close();clearSelection();save()
+  modal.close();audio.focus(false);audio.stop();audio.cue('start');clearSelection();save()
 }
 board.onpointerdown=e=>{
   if(e.button!==0||busy||modal.open)return
@@ -209,13 +234,13 @@ $('aside').onclick=e=>{
   if(!btn||busy||modal.open)return
   const t=Number(btn.dataset.tool)
   if(t===3){
-    clearSelection()
+    audio.cue('hint');clearSelection()
     const options=R.moves(s.board)
     const pair=options[Math.floor(Math.random()*options.length)]
     for(const i of pair)cells[i].classList.add('suggested')
     message('Swap the two highlighted gems')
   }else if(t===0 && s.stock[0]){
-    tool=tool===0?-1:0;selected=null;draw();message(tool===0?'Tap a tile to smash it':'Hammer put away')
+    audio.cue(tool===0?'drop':'pick',{note:-6});tool=tool===0?-1:0;selected=null;draw();message(tool===0?'Tap a tile to smash it':'Hammer put away')
   }else if(s.stock[t])turn(null,null,t)
 }
 const btn=(action,label,cls='')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>'
@@ -223,6 +248,11 @@ const totalStars=()=>Object.values(data.records).reduce((n,r)=>n+r.stars,0)
 const unlocked=()=>Math.min(60,Object.keys(data.records).length+1)
 function show(id,title,html){
   if(busy)return
+  audio.focus(true)
+  if(id!=='result'){
+    audio.stop()
+    audio.cue(id==='pauseDialog'?'pause':modal.open?'tick':'open')
+  }
   message('');start=null;screen=id
   modal.className=id
   modal.innerHTML=(id==='result'?'':btn('close','×','close'))+'<h2 id="dialogTitle">'+title+'</h2>'+html
@@ -233,6 +263,7 @@ function show(id,title,html){
 }
 function close(){
   if(s.status!=='playing')return result()
+  audio.stop();audio.focus(false);audio.cue(screen==='pauseDialog'?'resume':'close')
   modal.close();screen='';cells[cursor].focus({preventScroll:true})
 }
 function stats(){
@@ -276,7 +307,17 @@ function applyPrefs(){
   document.body.classList.toggle('numbers',data.prefs.labels)
 }
 function options(){
-  show('options','Settings','<div class="settings">'+[['night','Night mode'],['motion','Animations'],['labels','Number gems']].map(([k,n])=>'<button data-action="set-'+k+'" aria-pressed="'+data.prefs[k]+'">'+n+'<b>'+(data.prefs[k]?'On':'Off')+'</b></button>').join('')+'</div><p>'+(stored?'Progress saves in this browser.':'Storage unavailable. Export before leaving.')+'</p><div class="actions">'+btn('backup','Export save')+btn('restore','Import save')+btn('pause','Back','primary')+'</div>')
+  show('options','Settings',
+    '<label for="volume">Volume <output id="loudness"></output></label><input id="volume" type="range" min="0" max="100">'+
+    '<div class="audioSwitches">'+btn('mute','Sound')+btn('reef','Reef ambience')+'</div>'+
+    '<div class="settings">'+[['night','Night mode'],['motion','Animations'],['labels','Number gems']].map(([k,n])=>'<button data-action="set-'+k+'" aria-pressed="'+data.prefs[k]+'">'+n+'<b>'+(data.prefs[k]?'On':'Off')+'</b></button>').join('')+'</div><p>'+(stored?'Progress saves in this browser.':'Storage unavailable. Export before leaving.')+'</p><div class="actions">'+btn('backup','Export save')+btn('restore','Import save')+btn('pause','Back','primary')+'</div>')
+  updateSound()
+  $('#volume').oninput=e=>{
+    const volume=Number(e.target.value)
+    audio.set(volume?{volume,muted:false}:{muted:true})
+    updateSound()
+  }
+  $('#volume').onchange=()=>audio.cue('pick')
 }
 function help(){
   const rule=(pic,txt)=>'<li>'+pic+'<div>'+txt+'</div></li>'
@@ -291,7 +332,7 @@ function help(){
    rule(art('shell'),'Shells stay put. Match beside one or hit it with a blast.')+
    '</ul><h3>Boosters</h3><ul>'+toolNames.map((n,i)=>rule(art(toolArt[i]),'<b>'+n+'</b> · '+toolTips[i]+'.')).join('')+
    '</ul><p>Boosters refill every attempt and cost no moves. Hints are unlimited.</p><h3>Modes & stars</h3><p>Finish a level for one star. Earn more by scoring points.'+(s.thresholds?' This board awards two at '+fmt(s.thresholds[1])+' and three at '+fmt(s.thresholds[2])+'.':'')+' A gold star goal counts points. Clear 24 gems in one turn for 1,000 extra.</p>'+
-   '<p>Use Map for the campaign, a daily board or Survival. In Survival the pressure cost rises with your score. Play until the gauge fills.</p><h3>Keyboard</h3><p>Arrow keys move the cursor. Space or Enter selects. H gives a hint. Escape cancels a selection or pauses.</p></div>'+btn('close','Got it','primary'))
+   '<p>Use Map for the campaign, a daily board or Survival. In Survival the pressure cost rises with your score. Play until the gauge fills.</p><h3>Keyboard</h3><p>Arrow keys move the cursor. Space or Enter selects. H gives a hint. M toggles sound. Choose Settings from the pause menu for volume and reef ambience. Escape cancels a selection or pauses.</p></div>'+btn('close','Got it','primary'))
 }
 function requestLevel(n){
   if(n>unlocked())return
@@ -304,12 +345,14 @@ function requestLevel(n){
 function resume(mode){
   const g=data.games[mode]
   if(g?.status==='playing'&&(mode!=='daily'||g.day===today())){
-    s=g;modal.close();clearSelection();save()
+    s=g;modal.close();audio.focus(false);audio.stop();audio.cue('resume');clearSelection();save()
   }else fresh(mode,1)
 }
 function dispatch(action){
   let [what,id]=action.split('-')
   switch(what){
+    case 'mute':return toggleMute()
+    case 'reef':audio.set({reef:!audio.prefs.reef});updateSound();return
     case 'close':return close()
     case 'level':return requestLevel(+id)
     case 'start':return fresh('trip',+id)
@@ -365,15 +408,37 @@ $('#import').onchange=async e=>{
     show('confirm','Restore progress?','<p>This replaces all local progress with your imported save.</p>'+btn('replace','Restore','primary')+btn('options','Cancel'))
   }catch{pending=null;show('confirm','Invalid save','<p>Choose a Pressure Match save file. Your progress is unchanged.</p>'+btn('options','Back','primary'))}
 }
+function updateSound(){
+  const {muted,volume,reef}=audio.prefs
+  const label=muted?'Unmute sound':'Mute sound'
+  $('#mute').innerHTML=icon('<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>'+(muted?'<path d="M16 9l6 6m0-6l-6 6"/>':'<path d="M16 8q4 4 0 8m3-11q6 7 0 14"/>'))
+  $('#mute').setAttribute('aria-label',label)
+  $('#mute').title=label+' (M)'
+  if(!$('#volume'))return
+  $('#volume').value=muted?0:volume
+  $('#loudness').value=(muted?0:volume)+'%'
+  $('[data-action="mute"]').textContent=muted?'Sound off':'Sound on'
+  $('[data-action="mute"]').setAttribute('aria-pressed',!muted)
+  $('[data-action="reef"]').textContent='Reef ambience '+(reef?'on':'off')
+  $('[data-action="reef"]').setAttribute('aria-pressed',reef)
+}
+function toggleMute(){
+  audio.set({muted:!audio.prefs.muted})
+  updateSound()
+  if(!audio.prefs.muted)audio.cue('pick')
+}
+$('#mute').onclick=toggleMute
+updateSound()
 modal.onclick=e=>{const b=e.target.closest('[data-action]');if(b)dispatch(b.dataset.action)}
 modal.oncancel=e=>{e.preventDefault();close()}
 $('#map').onclick=()=>dispatch('map')
 $('#pause').onclick=pause
 $('#help').onclick=help
 document.addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()==='m'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat){toggleMute();return}
   if(modal.open||busy||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.key==='Escape'){
-    if(tool>=0||selected!=null||$('.suggested'))clearSelection()
+    if(tool>=0||selected!=null||$('.suggested')){audio.cue('drop');clearSelection()}
     else pause()
   } else if(e.key.toLowerCase()==='h')$('[data-tool="3"]').click()
   else if(e.key.startsWith('Arrow')){
